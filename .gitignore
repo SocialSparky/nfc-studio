@@ -1,0 +1,4 @@
+*.deb
+*.bin
+*.mfd
+__pycache__/
