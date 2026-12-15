@@ -1,4 +1,4 @@
-name: Build and Release .deb
+name: Build and Release (Linux, Windows, macOS)
 
 on:
   push:
@@ -9,19 +9,68 @@ permissions:
   contents: write
 
 jobs:
-  build-deb:
+  build-linux:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Build .deb package
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           ./build-deb.sh "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: nfc-studio_*_all.deb
 
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies and build .exe
+        shell: pwsh
+        run: |
+          $VERSION = "${{ github.ref_name }}".TrimStart("v")
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+          pyinstaller --noconfirm --onefile --windowed --name "NFC-Studio-$VERSION-Windows" nfc_studio.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist/NFC-Studio-*-Windows.exe
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies and build .app
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          python3 -m pip install --upgrade pip
+          pip3 install -r requirements.txt pyinstaller
+          pyinstaller --noconfirm --windowed --name "NFC Studio" nfc_studio.py
+          cd dist
+          zip -r "NFC-Studio-${VERSION}-macOS.zip" "NFC Studio.app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-app
+          path: dist/NFC-Studio-*-macOS.zip
+
+  publish-release:
+    needs: [build-linux, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: nfc-studio_*_all.deb
+          files: release-assets/*
           generate_release_notes: true

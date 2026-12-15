@@ -10,8 +10,13 @@ import wave
 import base64
 import shutil
 import struct
+import getpass
 import tempfile
 import subprocess
+try:
+    import winsound
+except ImportError:
+    winsound = None
 from datetime import datetime
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout,
@@ -449,10 +454,16 @@ def configure_tabs(tab_widget):
 class SoundFeedback:
     """Zero-dependency non-blocking audio chimes using synthesized WAV files."""
     def __init__(self):
-        self.player = shutil.which("paplay") or shutil.which("pw-play") or shutil.which("aplay")
-        self.sound_dir = os.path.join(tempfile.gettempdir(), f"nfc_studio_audio_{os.getuid()}")
+        self.player = (
+            shutil.which("paplay")
+            or shutil.which("pw-play")
+            or shutil.which("afplay")
+            or shutil.which("aplay")
+        )
+        safe_user = re.sub(r"[^A-Za-z0-9_-]", "_", getpass.getuser())
+        self.sound_dir = os.path.join(tempfile.gettempdir(), f"nfc_studio_audio_{safe_user}")
         self.files = {}
-        if self.player:
+        if self.player or winsound is not None:
             self._prepare_sounds()
 
     def _write_wav(self, path, segments, sample_rate=22050):
@@ -499,16 +510,23 @@ class SoundFeedback:
         if not enabled:
             return
         path = self.files.get(kind)
-        if self.player and path and os.path.isfile(path):
-            try:
-                subprocess.Popen(
-                    [self.player, path],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                return
-            except Exception:
-                pass
+        if path and os.path.isfile(path):
+            if winsound is not None:
+                try:
+                    winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC)
+                    return
+                except Exception:
+                    pass
+            if self.player:
+                try:
+                    subprocess.Popen(
+                        [self.player, path],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                    return
+                except Exception:
+                    pass
         QApplication.beep()
 
 
