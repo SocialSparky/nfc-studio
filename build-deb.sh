@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 
-VERSION="${1:-1.1.0}"
+VERSION="${1:-1.5.0}"
 PKG="nfc-studio_${VERSION}_all"
 
 rm -rf "$PKG" "${PKG}.deb"
@@ -34,7 +34,7 @@ Version: ${VERSION}
 Section: utils
 Priority: optional
 Architecture: all
-Depends: python3, python3-pyqt5, python3-pyscard, pcscd, libccid
+Depends: python3, python3-pyqt5, python3-pyscard, python3-qrcode, pcscd, libccid
 Recommends: libacsccid1
 Maintainer: SocialSparky <https://github.com/SocialSparky>
 Description: Simple Linux GUI for reading, writing, formatting, and backing up NFC tags
